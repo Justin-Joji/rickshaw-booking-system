@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Riksha System</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <link rel="stylesheet" href="../css/auth.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body class="auth-page">
+
+    <div class="auth-card">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <div style="font-size: 2rem; font-weight: 800; color: var(--secondary-color);">RIKSHA<span>.app</span></div>
+        </div>
+        <h2>Welcome Back</h2>
+        <p>Login to your account to continue</p>
+
+        <form id="loginForm">
+            <div class="input-group">
+                <label>Email Address</label>
+                <div style="position: relative;">
+                    <i class="fas fa-envelope" style="position: absolute; left: 15px; top: 18px; color: #aaa;"></i>
+                    <input type="email" id="email" placeholder="Enter your email" style="padding-left: 45px;" required>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label>Password</label>
+                <div style="position: relative;">
+                    <i class="fas fa-lock" style="position: absolute; left: 15px; top: 18px; color: #aaa;"></i>
+                    <input type="password" id="password" placeholder="Enter your password" style="padding-left: 45px;"
+                        required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-full"
+                style="width: 100%; height: 50px; font-size: 1.1rem; margin-top: 10px;">
+                Login <i class="fas fa-arrow-right"></i>
+            </button>
+        </form>
+
+        <div class="link-signup">
+            New here? <a href="register.html">Sign Up as Customer</a> or <a href="register.html?role=driver">Become a
+                Driver</a>
+        </div>
+    </div>
+
+    <script type="module">
+        import { auth, db, signInWithEmailAndPassword, doc, getDoc } from '../js/firebase-config.js';
+
+        const loginForm = document.getElementById('loginForm');
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+
+            // Admin Fixed Login Check
+            if (email === "Musaliar@gmail.com" && password === "123456") {
+                localStorage.setItem('role', 'admin');
+                window.location.href = '../dashboard/admin.html';
+                return;
+            }
+
+            try {
+                const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                const user = userCredential.user;
+
+                // Check Role in DB
+                const userDoc = await getDoc(doc(db, "users", user.uid));
+                if (userDoc.exists()) {
+                    const data = userDoc.data();
+
+                    if (data.role === 'driver' && data.status === 'pending') {
+                        alert('Your account is still pending admin approval. Please wait.');
+                        await auth.signOut();
+                        return;
+                    }
+
+                    localStorage.setItem('role', data.role);
+                    window.location.href = `../dashboard/${data.role}.html`;
+                } else {
+                    alert('Profile not found in database.');
+                }
+            } catch (error) {
+                alert('Login failed: ' + error.message);
+            }
+        });
+    </script>
+</body>
+
+</html>

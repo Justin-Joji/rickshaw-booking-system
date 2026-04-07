@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Riksha</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <link rel="stylesheet" href="../css/dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .admin-section {
+            display: none;
+        }
+
+        .admin-section.active {
+            display: block;
+        }
+    </style>
+</head>
+
+<body class="dashboard-layout">
+    <!-- Admin Sidebar -->
+    <aside class="sidebar">
+        <div class="logo">
+            RIKSHA<span>.admin</span>
+        </div>
+        <nav class="sidebar-nav" id="sidebarNav">
+            <a href="#" class="menu-item active" data-section="dashboardSection"
+                onclick="handleNavClick(event, 'dashboardSection')">
+                <i class="fas fa-th-large"></i> <span>Dashboard</span>
+            </a>
+            <a href="#" class="menu-item" data-section="driversSection"
+                onclick="handleNavClick(event, 'driversSection')">
+                <i class="fas fa-id-card"></i> <span>Manage Drivers</span>
+            </a>
+            <a href="#" class="menu-item" data-section="customersSection"
+                onclick="handleNavClick(event, 'customersSection')">
+                <i class="fas fa-users"></i> <span>Customers</span>
+            </a>
+            <a href="#" class="menu-item" data-section="ridesSection" onclick="handleNavClick(event, 'ridesSection')">
+                <i class="fas fa-history"></i> <span>Ride Analytics</span>
+            </a>
+            <a href="#" class="menu-item" data-section="settingsSection"
+                onclick="handleNavClick(event, 'settingsSection')">
+                <i class="fas fa-cog"></i> <span>System Settings</span>
+            </a>
+
+            <a href="#" class="menu-item logout-item" id="logoutBtn">
+                <i class="fas fa-sign-out-alt"></i> <span>Logout</span>
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Admin Main Content -->
+    <main class="main-content">
+        <div class="top-bar">
+            <div>
+                <h2 id="sectionHeader" style="color: white;">Admin Control Center</h2>
+                <p id="sectionTitle" style="color: var(--text-muted);">General Dashboard Overview</p>
+            </div>
+            <div class="user-profile">
+                <div class="user-info" style="text-align: right; margin-right: 15px;">
+                    <span class="user-name" style="display: block; font-weight: 700; color: white;">Musaliar
+                        Admin</span>
+                    <span class="user-role" style="display: block; font-size: 0.8rem; color: var(--text-muted);">System
+                        Administrator</span>
+                </div>
+                <div class="user-avatar">A</div>
+            </div>
+        </div>
+
+        <!-- Section: Dashboard -->
+        <div id="dashboardSection" class="admin-section active">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-users"></i></div>
+                    <div class="stat-info">
+                        <span class="label">Total Customers</span>
+                        <span class="value" id="totalCustomers" style="color: white;">0</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-id-card"></i></div>
+                    <div class="stat-info">
+                        <span class="label">Active Drivers</span>
+                        <span class="value" id="totalDrivers" style="color: white;">0</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-route"></i></div>
+                    <div class="stat-info">
+                        <span class="label">Total Rides</span>
+                        <span class="value" id="totalRides" style="color: white;">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px;">
+                <div class="card">
+                    <h3 style="display:flex; align-items:center; gap:12px; color: white;">
+                        <i class="fas fa-user-clock" style="color:var(--primary-color);"></i>
+                        Pending Approvals
+                    </h3>
+                    <div id="pendingDrivers">
+                        <p style="color: var(--text-muted);">Checking for registrations...</p>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3 style="display:flex; align-items:center; gap:12px; color: white;">
+                        <i class="fas fa-satellite-dish" style="color:#2ecc71;"></i>
+                        Live Ride Stream
+                    </h3>
+                    <div id="activeRides">
+                        <p style="color: var(--text-muted);">Monitoring ride stream...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Drivers -->
+        <div id="driversSection" class="admin-section">
+            <div class="card">
+                <h3 style="color: white;">Driver Management Directory</h3>
+                <div id="allDriversList" style="display: grid; gap: 15px;">
+                    <div style="text-align:center; padding:50px; color: var(--text-muted);"><i
+                            class="fas fa-spinner fa-spin"></i> Loading...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Customers -->
+        <div id="customersSection" class="admin-section">
+            <div class="card">
+                <h3 style="color: white;">Customer Directory</h3>
+                <div id="allCustomersList" style="display: grid; gap: 15px;">
+                    <div style="text-align:center; padding:50px; color: var(--text-muted);"><i
+                            class="fas fa-spinner fa-spin"></i> Loading...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Rides Analytics -->
+        <div id="ridesSection" class="admin-section">
+            <div class="card">
+                <h3 style="color: white;">Ride History & Analytics</h3>
+                <div
+                    style="margin-bottom: 30px; padding: 25px; background: #0a0a0a; border-radius: 16px; border-left: 6px solid var(--primary-color);">
+                    <div style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 5px;">Total Platform Volume
+                    </div>
+                    <div style="display: flex; align-items: baseline; gap: 10px;">
+                        <span id="analyticsRides" style="font-weight: 800; font-size: 2.2rem; color: white;">0</span>
+                        <span style="font-weight: 600; color: var(--text-muted);">Completed Trips</span>
+                    </div>
+                </div>
+                <div id="analyticsList" style="display: grid; gap: 15px;">
+                    <!-- Population handled by JS -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Settings -->
+        <div id="settingsSection" class="admin-section">
+            <div class="card">
+                <h3 style="color: white;">Global Configuration</h3>
+                <div style="max-width: 500px;">
+                    <div class="input-group">
+                        <label style="font-weight: 700; color: var(--text-muted);">Rate per KM (₹)</label>
+                        <div style="display: flex; gap: 12px; margin-top: 10px;">
+                            <input type="number" id="ratePerKm" value="12"
+                                style="background: #0a0a0a; border: 1px solid var(--border-dark); color: white; padding: 14px; border-radius: 12px; width: 150px; font-weight: 800; font-size: 1.1rem;">
+                            <button class="btn btn-primary" id="saveRate">Save Pricing</button>
+                        </div>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 15px;">Change here to update
+                            the pricing for all new ride requests platform-wide.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { auth, db, doc, onSnapshot, setDoc, collection, query, where, getDoc, updateDoc } from '../js/firebase-config.js';
+
+        // Navigation Logic
+        window.handleNavClick = (e, sectionId) => {
+            e.preventDefault();
+            showSection(sectionId);
+        };
+
+        const showSection = (sectionId) => {
+            document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'));
+            const target = document.getElementById(sectionId);
+            if (target) target.classList.add('active');
+
+            document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+            const activeLink = document.querySelector(`.menu-item[data-section="${sectionId}"]`);
+            if (activeLink) activeLink.classList.add('active');
+
+            const titles = {
+                dashboardSection: 'General Dashboard Overview',
+                driversSection: 'Driver Management & Directory',
+                customersSection: 'Customer Directory',
+                ridesSection: 'Complete Platform Ride History',
+                settingsSection: 'Platform Settings & Pricing'
+            };
+            const headers = {
+                dashboardSection: 'Admin Control Center',
+                driversSection: 'Driver Ops',
+                customersSection: 'Customer Ops',
+                ridesSection: 'Analytics Hub',
+                settingsSection: 'Config Portal'
+            };
+
+            document.getElementById('sectionTitle').innerText = titles[sectionId] || 'Admin Control';
+            document.getElementById('sectionHeader').innerText = headers[sectionId] || 'Admin Dashboard';
+        };
+
+        // 1. Auth Guard
+        auth.onAuthStateChanged(async user => {
+            const role = localStorage.getItem('role');
+            if (role !== 'admin') { window.location.href = '../auth/login.html'; }
+        });
+
+        // 2. Real-time Dashboard Stats
+        onSnapshot(collection(db, "users"), (snap) => {
+            let customersCount = 0;
+            let driversCount = 0;
+            let driversListHtml = '';
+            let customersListHtml = '';
+
+            snap.forEach(docSnap => {
+                const data = docSnap.data();
+                const id = docSnap.id;
+                if (data.role === 'customer') {
+                    customersCount++;
+                    customersListHtml += `
+                        <div class="user-item">
+                            <div>
+                                <strong style="font-size:1.1rem; color:white;">${data.name}</strong><br>
+                                <span style="font-size:0.85rem; color:var(--text-muted);"><i class="far fa-envelope"></i> ${data.email}</span>
+                            </div>
+                            <span class="status-badge status-approved">Verified</span>
+                        </div>`;
+                } else if (data.role === 'driver') {
+                    if (data.status === 'approved') driversCount++;
+                    const statusClass = `status-${data.status}`;
+                    driversListHtml += `
+                        <div class="user-item">
+                            <div>
+                                <strong style="font-size:1.1rem; color:white;">${data.name}</strong><br>
+                                <span style="font-size:0.85rem; color:var(--text-muted);"><i class="far fa-envelope"></i> ${data.email}</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:15px;">
+                                <span class="status-badge ${statusClass}">${data.status}</span>
+                                ${data.status === 'pending' ? `<button class="btn btn-primary" onclick="approveDriver('${id}')" style="padding:8px 16px; font-size:0.8rem; border-radius:10px;">Approve</button>` : ''}
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+            document.getElementById('totalCustomers').innerText = customersCount;
+            document.getElementById('totalDrivers').innerText = driversCount;
+            document.getElementById('allDriversList').innerHTML = driversListHtml || '<p style="text-align:center; color:var(--text-muted); padding:20px;">No drivers found.</p>';
+            document.getElementById('allCustomersList').innerHTML = customersListHtml || '<p style="text-align:center; color:var(--text-muted); padding:20px;">No customers found.</p>';
+        });
+
+        onSnapshot(collection(db, "bookings"), (snap) => {
+            document.getElementById('totalRides').innerText = snap.size;
+            if (document.getElementById('analyticsRides')) document.getElementById('analyticsRides').innerText = snap.size;
+            const activityContainer = document.getElementById('activeRides');
+            const analyticsList = document.getElementById('analyticsList');
+            activityContainer.innerHTML = '';
+            if (analyticsList) analyticsList.innerHTML = '';
+
+            snap.forEach((docSnap) => {
+                const ride = docSnap.data();
+                const div = document.createElement('div');
+                div.className = 'ride-item';
+                div.innerHTML = `
+                    <div style="display:flex; justify-content:space-between; align-items:center; width:100%;">
+                        <div style="display:flex; align-items:center; gap:15px;">
+                            <div style="width:40px; height:40px; border-radius:10px; background:rgba(251, 192, 45, 0.1); display:flex; align-items:center; justify-content:center; color:var(--primary-color);">
+                                <i class="fas fa-map-marker-alt"></i>
+                            </div>
+                            <div>
+                                <strong style="color:white;">${ride.customerName}</strong> ➔ <span style="color:var(--text-muted);">${ride.destination}</span>
+                                <div style="font-size:0.75rem; color:var(--text-muted); margin-top:3px;">ID: ${docSnap.id.slice(-6).toUpperCase()} | Status: <span style="font-weight:700; color:var(--primary-color);">${ride.status.toUpperCase()}</span></div>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-weight:800; color:#4CAF50; font-size:1.1rem;">₹${ride.fare}</div>
+                            <div style="font-size:0.7rem; color:var(--text-muted);">Success</div>
+                        </div>
+                    </div>
+                `;
+                activityContainer.appendChild(div.cloneNode(true));
+                if (analyticsList) analyticsList.appendChild(div);
+            });
+        });
+
+        window.approveDriver = async (id) => {
+            if (confirm('Approve driver?')) {
+                try { await updateDoc(doc(db, "users", id), { status: 'approved' }); alert('✅ Approved!'); }
+                catch (e) { alert('❌ Error: ' + e.message); }
+            }
+        };
+
+        onSnapshot(query(collection(db, "users"), where("role", "==", "driver"), where("status", "==", "pending")), (snap) => {
+            const pendingContainer = document.getElementById('pendingDrivers');
+            if (snap.empty) { pendingContainer.innerHTML = '<div style="text-align:center; padding:30px; color:var(--text-muted);"><i class="fas fa-check-circle" style="font-size:2rem; display:block; margin-bottom:10px; color:#4CAF50;"></i>All clear!</div>'; return; }
+            pendingContainer.innerHTML = '';
+            snap.forEach((docSnap) => {
+                const data = docSnap.data();
+                const div = document.createElement('div'); div.className = 'user-item';
+                div.innerHTML = `<div><strong style="color:white;">${data.name}</strong><br><small style="color:var(--text-muted);">${data.email}</small></div>
+                    <button class="btn btn-primary" onclick="approveDriver('${docSnap.id}')" style="padding: 8px 15px; font-size: 0.8rem; border-radius:10px;">Approve</button>`;
+                pendingContainer.appendChild(div);
+            });
+        });
+
+        const rateInput = document.getElementById('ratePerKm');
+        onSnapshot(doc(db, "settings", "pricing"), (snap) => { if (snap.exists()) rateInput.value = snap.data().ratePerKm; });
+        document.getElementById('saveRate').addEventListener('click', async () => {
+            try { await setDoc(doc(db, "settings", "pricing"), { ratePerKm: parseFloat(rateInput.value) }); alert('✅ Saved!'); }
+            catch (e) { alert('❌ Error: ' + e.message); }
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', (e) => {
+            e.preventDefault();
+            if (confirm('Logout?')) { localStorage.removeItem('role'); auth.signOut().then(() => window.location.href = '../auth/login.html'); }
+        });
+    </script>
+</body>
+
+</html>

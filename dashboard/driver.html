@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Dashboard - Riksha</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <link rel="stylesheet" href="../css/dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Leaflet & Routing -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+    <style>
+        .driver-section { display: none; }
+        .driver-section.active { display: block; }
+        #navMap { height: 350px; border-radius: 20px; display: none; margin-bottom: 25px; border: 2px solid var(--border-dark); }
+    </style>
+</head>
+
+<body class="dashboard-layout">
+
+    <!-- Driver Sidebar -->
+    <aside class="sidebar">
+        <div class="logo">
+            RIKSHA<span>.driver</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="#" class="menu-item active" data-section="dashboardSection" onclick="handleNavClick(event, 'dashboardSection')">
+                <i class="fas fa-th-large"></i> <span>Dashboard</span>
+            </a>
+            <a href="#" class="menu-item" data-section="earningsSection" onclick="handleNavClick(event, 'earningsSection')">
+                <i class="fas fa-wallet"></i> <span>My Earnings</span>
+            </a>
+            <a href="#" class="menu-item" data-section="profileSection" onclick="handleNavClick(event, 'profileSection')">
+                <i class="fas fa-user-circle"></i> <span>My Profile</span>
+            </a>
+            <a href="#" class="menu-item logout-item" id="logoutBtn">
+                <i class="fas fa-sign-out-alt"></i> <span>Logout</span>
+            </a>
+        </nav>
+    </aside>
+
+    <!-- Driver Main Content -->
+    <main class="main-content">
+        <div class="top-bar">
+            <div>
+                <h2 id="sectionHeader">Driver Console</h2>
+                <p id="sectionTitle" style="color: var(--text-muted);">Incoming Ride Requests</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <div class="status-box">
+                    <div id="statusDot" style="width: 10px; height: 10px; border-radius: 50%; background: #ccc;"></div>
+                    <span id="onlineStatusLabel" style="font-weight: 700; font-size: 0.9rem;">Connecting...</span>
+                    <button class="btn btn-primary" id="statusToggle" style="padding: 6px 14px; font-size: 0.75rem; min-width: 80px; border-radius: 10px;">Go Online</button>
+                </div>
+                <div class="user-profile">
+                    <div class="user-avatar" id="userInitial">D</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Dashboard (Default) -->
+        <div id="dashboardSection" class="driver-section active">
+            <div id="navMap"></div>
+
+            <h3 style="margin-bottom: 20px;">Active Requests</h3>
+            <div class="ride-list" id="rideList">
+                <div style="text-align: center; padding: 60px; color: var(--text-muted);">
+                    <i class="fas fa-circle-notch fa-spin fa-2x" style="margin-bottom: 15px;"></i><br>
+                    Authenticating driver profile...
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Earnings -->
+        <div id="earningsSection" class="driver-section">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-wallet"></i></div>
+                    <div class="stat-info">
+                        <span class="label">Lifetime Earnings</span>
+                        <span class="value">₹ <span id="totalEarnings">0</span></span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-route"></i></div>
+                    <div class="stat-info">
+                        <span class="label">Trips Completed</span>
+                        <span class="value" id="totalRides">0</span>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <h3>Earnings History</h3>
+                <p style="color: var(--text-muted); padding: 50px 0; text-align: center;">No transactions recorded yet.</p>
+            </div>
+        </div>
+
+        <!-- Section: Profile -->
+        <div id="profileSection" class="driver-section">
+            <div class="card">
+                <div style="display: flex; gap: 30px; align-items: center;">
+                    <div class="user-avatar" style="width: 100px; height: 100px; font-size: 2.5rem; border-radius: 20px;">
+                        <span id="profileInitial">D</span>
+                    </div>
+                    <div>
+                        <h2 id="userName" style="color: white; margin-bottom: 5px;">Driver Name</h2>
+                        <p id="userEmail" style="color: var(--text-muted); margin-bottom: 15px;">driver@example.com</p>
+                        <span class="status-badge status-approved">VERIFIED DRIVER</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script type="module">
+        import { auth, db, doc, onSnapshot, getDoc, collection, query, where, updateDoc } from '../js/firebase-config.js';
+
+        let currentDriverData = null;
+
+        // Navigation
+        window.handleNavClick = (e, sectionId) => {
+            e.preventDefault();
+            showSection(sectionId);
+        };
+
+        const showSection = (sectionId) => {
+            document.querySelectorAll('.driver-section').forEach(s => s.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            
+            document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+            document.querySelector(`.menu-item[data-section="${sectionId}"]`).classList.add('active');
+
+            const titles = {
+                dashboardSection: 'Incoming Ride Requests',
+                earningsSection: 'My Earnings & Performance',
+                profileSection: 'My Personal Profile'
+            };
+            const headers = {
+                dashboardSection: 'Driver Console',
+                earningsSection: 'Earnings Hub',
+                profileSection: 'Profile Management'
+            };
+            document.getElementById('sectionTitle').innerText = titles[sectionId] || 'Driver Control';
+            document.getElementById('sectionHeader').innerText = headers[sectionId] || 'Driver Dashboard';
+        };
+
+        // 1. Auth Guard
+        auth.onAuthStateChanged(async user => {
+            if (!user) {
+                window.location.href = '../auth/login.html';
+                return;
+            }
+
+            const userDoc = await getDoc(doc(db, "users", user.uid));
+            if (userDoc.exists()) {
+                currentDriverData = userDoc.data();
+                if (currentDriverData.role !== 'driver') {
+                    window.location.href = '../auth/login.html';
+                    return;
+                }
+
+                document.getElementById('userName').innerText = currentDriverData.name;
+                document.getElementById('userEmail').innerText = user.email;
+                document.getElementById('userInitial').innerText = currentDriverData.name[0].toUpperCase();
+                document.getElementById('profileInitial').innerText = currentDriverData.name[0].toUpperCase();
+
+                onSnapshot(doc(db, "users", user.uid), (snap) => {
+                    const data = snap.data();
+                    document.getElementById('totalEarnings').innerText = data.earnings || 0;
+                    document.getElementById('totalRides').innerText = data.ridesCompleted || 0;
+                });
+
+                updateStatusUI(currentDriverData.isOnline || false);
+                initRideListener(currentDriverData.isOnline || false);
+            }
+        });
+
+        function updateStatusUI(isOnline) {
+            const label = document.getElementById('onlineStatusLabel');
+            const dot = document.getElementById('statusDot');
+            const btn = document.getElementById('statusToggle');
+
+            label.innerText = isOnline ? 'Online' : 'Offline';
+            label.style.color = isOnline ? '#4caf50' : '#f44336';
+            dot.style.background = isOnline ? '#4caf50' : '#f44336';
+            btn.innerText = isOnline ? 'Go Offline' : 'Go Online';
+            btn.className = isOnline ? 'btn btn-outline' : 'btn btn-primary';
+        }
+
+        document.getElementById('statusToggle').addEventListener('click', async () => {
+            const btn = document.getElementById('statusToggle');
+            const newStatus = !currentDriverData.isOnline;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+            try {
+                await updateDoc(doc(db, "users", auth.currentUser.uid), { isOnline: newStatus });
+                currentDriverData.isOnline = newStatus;
+                updateStatusUI(newStatus);
+                initRideListener(newStatus);
+            } catch (e) {
+                alert('Status Error: ' + e.message);
+                updateStatusUI(currentDriverData.isOnline);
+            }
+        });
+
+        function initRideListener(isOnline) {
+            const rideList = document.getElementById('rideList');
+            if (!isOnline) {
+                rideList.innerHTML = '<div style="text-align:center; padding:60px; color:#666;"><i class="fas fa-moon fa-2x" style="margin-bottom:15px; color:#444;"></i><br>Offline. Receive rides by going online.</div>';
+                return;
+            }
+
+            onSnapshot(query(collection(db, "bookings"), where("status", "==", "searching")), (snapshot) => {
+                if (currentDriverData.isOnline) {
+                    if (snapshot.empty) {
+                        rideList.innerHTML = '<div style="text-align:center; padding:60px; color:#666;"><i class="fas fa-circle-notch fa-spin fa-2x" style="margin-bottom:15px; color:var(--primary-color);"></i><br>Scanning for ride requests...</div>';
+                    } else {
+                        rideList.innerHTML = '';
+                        snapshot.forEach((docSnap) => {
+                            const ride = docSnap.data();
+                            const card = document.createElement('div');
+                            card.className = 'ride-item';
+                            card.innerHTML = `
+                                <div style="display:flex; justify-content:space-between; align-items:center;">
+                                    <div style="display:flex; align-items:center; gap:20px;">
+                                        <div style="background:rgba(251,192,45,0.1); width:50px; height:50px; border-radius:15px; display:flex; align-items:center; justify-content:center; color:var(--primary-color);">
+                                            <i class="fas fa-user"></i>
+                                        </div>
+                                        <div>
+                                            <strong style="font-size:1.1rem; color:white;">${ride.customerName}</strong>
+                                            <p style="color:var(--text-muted); font-size:0.85rem; margin-top:3px;"><i class="fas fa-map-marker-alt"></i> To: <strong>${ride.destination}</strong></p>
+                                        </div>
+                                    </div>
+                                    <div style="text-align:right;">
+                                        <div style="font-size:1.2rem; font-weight:800; color:var(--primary-color);">₹${ride.fare}</div>
+                                        <button class="btn btn-primary" onclick="acceptRide('${docSnap.id}')" style="margin-top:10px; padding:8px 16px; font-size:0.85rem; border-radius:10px;">Accept</button>
+                                    </div>
+                                </div>
+                            `;
+                            rideList.appendChild(card);
+                        });
+                    }
+                }
+            });
+
+            onSnapshot(query(collection(db, "bookings"), where("driverId", "==", auth.currentUser.uid), where("status", "in", ["accepted", "reached", "started"])), (snapshot) => {
+                if (!snapshot.empty) {
+                    const rideDoc = snapshot.docs[0];
+                    renderCurrentRideUI(rideDoc.data(), rideDoc.id);
+                }
+            });
+        }
+
+        window.acceptRide = async (id) => {
+            const otp = Math.floor(1000 + Math.random() * 9000);
+            await updateDoc(doc(db, "bookings", id), {
+                status: 'accepted',
+                driverId: auth.currentUser.uid,
+                driverName: currentDriverData.name,
+                otp: otp
+            });
+        };
+
+        function renderCurrentRideUI(ride, id) {
+            const rideList = document.getElementById('rideList');
+            const navMap = document.getElementById('navMap');
+            navMap.style.display = ride.status === 'started' ? 'block' : 'none';
+            if (ride.status === 'started') initMap(ride);
+
+            rideList.innerHTML = `
+                <div class="card" style="border-left: 6px solid var(--primary-color); background:#0a0a0a;">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                        <div>
+                            <span class="status-badge" style="background:var(--primary-color); color:#000; margin-bottom:10px; display:inline-block;">TRIP ${ride.status.toUpperCase()}</span>
+                            <h3 style="margin-bottom:10px;">${ride.customerName}</h3>
+                            <p style="color:var(--text-muted);"><i class="fas fa-map-marker-alt"></i> Destination: ${ride.destination}</p>
+                            ${ride.status === 'reached' ? `
+                                <div style="margin-top:20px;">
+                                    <label style="font-size:0.8rem; color:var(--text-muted); display:block; margin-bottom:8px;">VERIFY PICKUP OTP</label>
+                                    <input type="text" id="otpInput" maxlength="4" placeholder=".... " style="width:120px; text-align:center; font-size:1.5rem; letter-spacing:8px; border-color:var(--primary-color);">
+                                </div>
+                            ` : ''}
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:10px;">
+                            ${ride.status === 'accepted' ? `<button class="btn btn-primary" onclick="updateStatus('${id}', 'reached')">Reached Location</button>` : ''}
+                            ${ride.status === 'reached' ? `<button class="btn btn-primary" onclick="startRide('${id}', '${ride.otp}')" style="background:#4caf50; color:white;">Start Trip</button>` : ''}
+                            ${ride.status === 'started' ? `<button class="btn btn-primary" onclick="completeRide('${id}', ${ride.fare})" style="background:#2e7d32; color:white;">Complete Trip</button>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function initMap(ride) {
+            const map = L.map('navMap', { zoomControl: false }).setView([9.2644, 76.787], 15);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            L.marker([9.2644, 76.787]).addTo(map).bindPopup('Destination: ' + ride.destination).openPopup();
+        }
+
+        window.updateStatus = async (id, status) => { await updateDoc(doc(db, "bookings", id), { status: status }); };
+        window.startRide = async (id, correctOtp) => {
+            const input = document.getElementById('otpInput').value;
+            if (input == correctOtp) await updateDoc(doc(db, "bookings", id), { status: 'started' });
+            else alert('⚠️ Invalid OTP!');
+        };
+
+        window.completeRide = async (id, fare) => {
+            if (!confirm('End trip and collect ₹' + fare + '?')) return;
+            await updateDoc(doc(db, "bookings", id), { status: 'completed' });
+            const userRef = doc(db, "users", auth.currentUser.uid);
+            const data = (await getDoc(userRef)).data();
+            await updateDoc(userRef, { earnings: (data.earnings || 0) + fare, ridesCompleted: (data.ridesCompleted || 0) + 1 });
+            alert('🎉 Done!'); location.reload();
+        };
+
+        document.getElementById('logoutBtn').addEventListener('click', (e) => {
+            e.preventDefault();
+            if (confirm('Logout?')) auth.signOut();
+        });
+    </script>
+</body>
+</html>

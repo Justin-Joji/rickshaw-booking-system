@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Dashboard - Riksha</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <link rel="stylesheet" href="../css/dashboard.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        .customer-section { display: none; margin-top: 20px; }
+        .customer-section.active { display: block; animation: fadeIn 0.4s ease-out; }
+        
+        .booking-grid {
+            display: grid;
+            grid-template-columns: 420px 1fr;
+            gap: 25px;
+            height: calc(100vh - 180px);
+        }
+
+        .map-wrapper {
+            position: relative;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid var(--border-dark);
+            box-shadow: var(--shadow);
+            background: #000;
+        }
+
+        #map { width: 100%; height: 100%; z-index: 1; }
+
+        .location-field { position: relative; margin-bottom: 20px; }
+        .gps-btn {
+            position: absolute;
+            right: 12px;
+            top: 40px;
+            background: rgba(251, 192, 45, 0.1);
+            color: var(--primary-color);
+            border: none;
+            padding: 8px 15px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            z-index: 10;
+        }
+
+        .suggestions-box {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: var(--card-dark);
+            border: 1px solid var(--border-dark);
+            border-radius: 12px;
+            z-index: 1000;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .suggestion-item {
+            padding: 12px 15px;
+            color: #ddd;
+            cursor: pointer;
+            border-bottom: 1px solid #1a1a1a;
+            font-size: 0.85rem;
+        }
+        .suggestion-item:hover { background: #1a1a1a; color: var(--primary-color); }
+
+        .fare-box {
+            background: rgba(251, 192, 45, 0.05);
+            padding: 20px;
+            border-radius: 16px;
+            border: 1px dashed var(--primary-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 10px 0;
+        }
+
+        .booking-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            color: white;
+            border-radius: 20px;
+        }
+    </style>
+</head>
+
+<body class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="logo">RIKSHA<span>.app</span></div>
+        <nav class="sidebar-nav">
+            <a href="#" class="menu-item active" data-section="bookingSection" onclick="handleNavClick(event, 'bookingSection')">
+                <i class="fas fa-route"></i> <span>Book Ride</span>
+            </a>
+            <a href="#" class="menu-item" data-section="profileSection" onclick="handleNavClick(event, 'profileSection')">
+                <i class="fas fa-user"></i> <span>My Profile</span>
+            </a>
+            <a href="#" class="menu-item" data-section="historySection" onclick="handleNavClick(event, 'historySection')">
+                <i class="fas fa-history"></i> <span>My History</span>
+            </a>
+            <a href="#" class="menu-item logout-item" id="logoutBtn">
+                <i class="fas fa-sign-out-alt"></i> <span>Logout</span>
+            </a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+        <div class="top-bar">
+            <div>
+                <h2 id="sectionHeader" style="color: white;">Smart Ride Booking</h2>
+                <p id="sectionTitle" style="color: var(--text-muted); font-size: 0.9rem;">Powered by Riksha Core</p>
+            </div>
+            <div class="user-profile">
+                <div class="user-info" style="text-align: right; margin-right: 15px;">
+                    <span id="userName" style="display: block; font-weight: 700; color: white;">User</span>
+                    <span style="display: block; font-size: 0.8rem; color: var(--text-muted);">Valued Customer</span>
+                </div>
+                <div class="user-avatar" id="userInitial">U</div>
+            </div>
+        </div>
+
+        <div id="bookingSection" class="customer-section active">
+            <div class="booking-grid">
+                <div class="card" style="margin:0; display:flex; flex-direction:column; gap:10px;">
+                    <h3 style="color: white; margin-bottom: 10px;">Where are you going?</h3>
+                    
+                    <!-- Pickup -->
+                    <div class="location-field">
+                        <label style="color: var(--text-muted); font-size: 0.75rem; font-weight: 800;">PICKUP LOCATION</label>
+                        <input type="text" id="pickupInput" placeholder="Try 'Kochi' or select on map...">
+                        <button class="gps-btn" id="currentLocationBtn"><i class="fas fa-crosshairs"></i> GPS</button>
+                        <div id="pickupSuggestions" class="suggestions-box"></div>
+                    </div>
+
+                    <!-- Destination -->
+                    <div class="location-field">
+                        <label style="color: var(--text-muted); font-size: 0.75rem; font-weight: 800;">DESTINATION</label>
+                        <input type="text" id="destInput" placeholder="Enter destination in Kerala...">
+                        <div id="destSuggestions" class="suggestions-box"></div>
+                    </div>
+
+                    <div class="fare-box">
+                        <div style="font-size: 0.9rem; color: var(--text-muted);">Calculated Fare</div>
+                        <div id="fareDisplay" style="font-size: 1.8rem; font-weight: 900; color: var(--primary-color);">₹ --</div>
+                    </div>
+
+                    <button class="btn btn-primary" id="requestRideBtn" style="height: 60px; font-size: 1.2rem; border-radius: 18px; margin-top:10px;">
+                        Request Ride
+                    </button>
+                    <p style="text-align: center; color: var(--text-muted); font-size: 0.75rem;">Tip: You can also tap on the map to set locations</p>
+                </div>
+
+                <div class="map-wrapper">
+                    <div id="map"></div>
+                    <div id="bookingWait" class="booking-overlay">
+                        <i class="fas fa-circle-notch fa-spin fa-3x" style="color: var(--primary-color); margin-bottom: 20px;"></i>
+                        <h2 style="margin-bottom: 5px;">Searching Nearby Drivers</h2>
+                        <p style="color: var(--text-muted);">Please stay on this screen...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Profile Section -->
+        <div id="profileSection" class="customer-section">
+            <div class="card" style="max-width: 500px; margin: 0 auto; color: white;">
+                <h3 style="margin-bottom: 20px;"><i class="fas fa-user-circle"></i> My Profile</h3>
+                <div style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; margin-bottom: 15px;">
+                    <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 5px;">Full Name</p>
+                    <p id="profileName" style="font-size: 1.1rem; font-weight: 500;">Loading...</p>
+                </div>
+                <div style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; margin-bottom: 15px;">
+                    <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 5px;">Email Address</p>
+                    <p id="profileEmail" style="font-size: 1.1rem; font-weight: 500;">Loading...</p>
+                </div>
+                <div style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 12px; margin-bottom: 15px;">
+                    <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 5px;">Phone Number</p>
+                    <p id="profilePhone" style="font-size: 1.1rem; font-weight: 500;">Loading...</p>
+                </div>
+                <div style="background: rgba(255,255,255,0.05); padding: 20px; border-radius: 12px;">
+                    <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 5px;">Account Role</p>
+                    <p id="profileRole" style="font-size: 1.1rem; font-weight: 500; text-transform: capitalize;">Loading...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- History Section -->
+        <div id="historySection" class="customer-section">
+            <div class="card" style="color: white; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 120px);">
+                <h3 style="margin-bottom: 20px;"><i class="fas fa-history"></i> Past Rides History</h3>
+                <div id="historyList" style="overflow-y: auto; flex: 1; padding-right: 10px;">
+                    <div style="text-align: center; margin-top: 50px; color: var(--text-muted);">
+                        <i class="fas fa-circle-notch fa-spin fa-2x"></i>
+                        <p style="margin-top: 15px;">Loading history...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="activeBooking" class="ride-notification" style="width: 360px; padding: 25px;"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module">
+        import { auth, db, doc, onSnapshot, setDoc, getDoc, collection, query, where } from '../js/firebase-config.js';
+
+        let userData = null;
+        let pricingRate = 12;
+        let mode = 'pickup'; // toggle between setting pickup and destination via click
+
+        // Navigation
+        window.handleNavClick = (e, sectionId) => {
+            e.preventDefault();
+            document.querySelectorAll('.customer-section').forEach(s => s.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+            e.currentTarget.classList.add('active');
+            if(sectionId === 'bookingSection' && window.map) setTimeout(() => window.map.invalidateSize(), 200);
+        };
+
+        // History Logic
+        function loadHistory(uid) {
+            const listEl = document.getElementById('historyList');
+            const q = query(collection(db, "bookings"), where("customerId", "==", uid));
+            onSnapshot(q, (snapshot) => {
+                if (snapshot.empty) {
+                    listEl.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--text-muted);">No past rides found.</div>';
+                    return;
+                }
+                
+                let bookingsData = [];
+                snapshot.forEach(doc => { bookingsData.push({ id: doc.id, ...doc.data() }); });
+                
+                // Sort by timestamp descending
+                bookingsData.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                
+                listEl.innerHTML = '';
+                bookingsData.forEach(b => {
+                    let statusColor = '#00e676'; // completed
+                    if (b.status === 'cancelled') statusColor = '#ff1744';
+                    else if (b.status === 'searching' || b.status === 'accepted' || b.status === 'started') statusColor = '#fbc02d'; // active
+                    
+                    const dateStr = new Date(b.timestamp).toLocaleString();
+                    
+                    listEl.innerHTML += `
+                        <div style="background: rgba(255,255,255,0.05); margin-bottom: 15px; padding: 15px; border-radius: 12px; border-left: 4px solid ${statusColor};">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                <h4 style="margin: 0;">₹ ${b.fare}</h4>
+                                <span style="font-size: 0.8rem; background: ${statusColor}22; color: ${statusColor}; padding: 3px 8px; border-radius: 20px; border: 1px solid ${statusColor}44; text-transform: capitalize;">${b.status}</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 8px; font-size: 0.9rem; color: #ccc;">
+                                <div style="display: flex; gap: 10px; align-items: flex-start;">
+                                    <i class="fas fa-map-marker-alt" style="color: #4CAF50; margin-top: 3px;"></i>
+                                    <span>${b.pickup}</span>
+                                </div>
+                                <div style="display: flex; gap: 10px; align-items: flex-start;">
+                                    <i class="fas fa-map-pin" style="color: #F44336; margin-top: 3px;"></i>
+                                    <span>${b.destination}</span>
+                                </div>
+                                <div style="margin-top: 5px; font-size: 0.8rem; color: var(--text-muted);">
+                                    <i class="far fa-clock"></i> ${dateStr} • <i class="fas fa-road"></i> ${b.distance} km
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+            }, (err) => {
+                console.error("Error loading history:", err);
+                listEl.innerHTML = '<div style="color: red; padding: 20px; text-align: center;">Error loading history.</div>';
+            });
+        }
+
+        // Auth
+        auth.onAuthStateChanged(async user => {
+            if (!user) { window.location.href = '../auth/login.html'; return; }
+            const snap = await getDoc(doc(db, "users", user.uid));
+            if(snap.exists()) {
+                userData = snap.data();
+                document.getElementById('userName').innerText = userData.name || 'User';
+                document.getElementById('userInitial').innerText = (userData.name || 'U')[0].toUpperCase();
+
+                // Populate Profile
+                document.getElementById('profileName').innerText = userData.name || 'N/A';
+                document.getElementById('profileEmail').innerText = userData.email || user.email || 'N/A';
+                document.getElementById('profilePhone').innerText = userData.phone || 'N/A';
+                document.getElementById('profileRole').innerText = userData.role || 'customer';
+
+                // Load History
+                loadHistory(user.uid);
+            }
+
+            // Re-render map tiles to fix issue where map is grey/broken on start
+            if (window.map) {
+                setTimeout(() => window.map.invalidateSize(), 500);
+            }
+        });
+
+        // Map setup
+        window.map = L.map('map', { zoomControl: false }).setView([9.9312, 76.2673], 12); // Kochi center
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+
+        let pMarker = L.marker([9.9312, 76.2673], { draggable: true }).addTo(map);
+        let dMarker = L.marker([9.9400, 76.3000], { draggable: true, icon: L.icon({
+            iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png',
+            shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+            iconSize: [25, 41], iconAnchor: [12, 41], popupAnchor: [1, -34], shadowSize: [41, 41]
+        })}).addTo(map);
+
+        pMarker.bindPopup('Pickup Location').openPopup();
+        dMarker.bindPopup('Destination');
+
+        // Address & Suggestions Logic
+        async function fetchSuggestions(query, targetBox, targetInput, markerObj) {
+            if(query.length < 3) { targetBox.style.display = 'none'; return; }
+            try {
+                // Focus search on Kerala, India
+                const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&viewbox=74.5,8.2,77.5,12.8&bounded=1&limit=5`);
+                const data = await res.json();
+                targetBox.innerHTML = '';
+                if(data.length > 0) {
+                    targetBox.style.display = 'block';
+                    data.forEach(loc => {
+                        const div = document.createElement('div');
+                        div.className = 'suggestion-item';
+                        div.innerText = loc.display_name;
+                        div.onclick = () => {
+                            targetInput.value = loc.display_name;
+                            const latlng = [parseFloat(loc.lat), parseFloat(loc.lon)];
+                            markerObj.setLatLng(latlng);
+                            map.setView(latlng, 15);
+                            targetBox.style.display = 'none';
+                            updateFare();
+                        };
+                        targetBox.appendChild(div);
+                    });
+                }
+            } catch(e) { console.error(e); }
+        }
+
+        async function updateAddress(lat, lng, targetInput) {
+            try {
+                const res = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+                const data = await res.json();
+                targetInput.value = data.display_name;
+                updateFare();
+            } catch(e) { targetInput.value = `${lat.toFixed(4)}, ${lng.toFixed(4)}`; }
+        }
+
+        document.getElementById('pickupInput').oninput = (e) => fetchSuggestions(e.target.value, document.getElementById('pickupSuggestions'), e.target, pMarker);
+        document.getElementById('destInput').oninput = (e) => fetchSuggestions(e.target.value, document.getElementById('destSuggestions'), e.target, dMarker);
+
+        pMarker.on('dragend', (e) => updateAddress(e.target.getLatLng().lat, e.target.getLatLng().lng, document.getElementById('pickupInput')));
+        dMarker.on('dragend', (e) => updateAddress(e.target.getLatLng().lat, e.target.getLatLng().lng, document.getElementById('destInput')));
+
+        map.on('click', (e) => {
+            if(mode === 'pickup') {
+                pMarker.setLatLng(e.latlng);
+                updateAddress(e.latlng.lat, e.latlng.lng, document.getElementById('pickupInput'));
+                mode = 'dest';
+            } else {
+                dMarker.setLatLng(e.latlng);
+                updateAddress(e.latlng.lat, e.latlng.lng, document.getElementById('destInput'));
+                mode = 'pickup';
+            }
+        });
+
+        // Current Location (Kerala focus)
+        document.getElementById('currentLocationBtn').onclick = () => {
+            document.getElementById('currentLocationBtn').innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            if (!navigator.geolocation) {
+                alert("Geolocation is not supported by your browser");
+                document.getElementById('currentLocationBtn').innerHTML = '<i class="fas fa-crosshairs"></i> GPS';
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(p => {
+                const lat = p.coords.latitude, lng = p.coords.longitude;
+                map.setView([lat, lng], 16); pMarker.setLatLng([lat, lng]);
+                updateAddress(lat, lng, document.getElementById('pickupInput'));
+                document.getElementById('currentLocationBtn').innerHTML = '<i class="fas fa-crosshairs"></i> GPS';
+            }, (err) => {
+                console.error("Geolocation error:", err);
+                alert("Could not get current location. Please allow location access.");
+                document.getElementById('currentLocationBtn').innerHTML = '<i class="fas fa-crosshairs"></i> GPS';
+            }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+        };
+
+        function updateFare() {
+            const p = pMarker.getLatLng(), d = dMarker.getLatLng();
+            const dist = (map.distance(p, d) / 1000).toFixed(1); // in KM
+            const fare = Math.round(dist * pricingRate);
+            document.getElementById('fareDisplay').innerText = `₹ ${fare < 30 ? 30 : fare}`;
+            return { dist, fare: fare < 30 ? 30 : fare };
+        }
+
+        // Booking Logic
+        const bookBtn = document.getElementById('requestRideBtn');
+        onSnapshot(doc(db, "settings", "pricing"), s => { if(s.exists()) pricingRate = s.data().ratePerKm; });
+
+        bookBtn.onclick = async () => {
+            const { dist, fare } = updateFare();
+            const pAddr = document.getElementById('pickupInput').value;
+            const dAddr = document.getElementById('destInput').value;
+            if(!pAddr || !dAddr) return alert('Select locations first');
+
+            bookBtn.disabled = true;
+            document.getElementById('bookingWait').style.display = 'flex';
+            const rideId = "ride_" + Date.now();
+
+            await setDoc(doc(db, "bookings", rideId), {
+                customerId: auth.currentUser.uid, customerName: userData.name,
+                pickup: pAddr, destination: dAddr, distance: dist,
+                fare: fare, status: 'searching', timestamp: new Date().toISOString()
+            });
+
+            onSnapshot(doc(db, "bookings", rideId), s => {
+                const data = s.data();
+                const notify = document.getElementById('activeBooking');
+                if(!data) return;
+
+                if(data.status === 'accepted') {
+                    document.getElementById('bookingWait').style.display = 'none';
+                    notify.style.display = 'block';
+                    notify.innerHTML = `
+                        <div style="background:var(--primary-color); color:#000; padding:20px; border-radius:15px; text-align:center; margin-bottom:15px;">
+                            <small style="font-weight:900;">PICKUP OTP</small>
+                            <div style="font-size:2.5rem; font-weight:900; letter-spacing:8px;">${data.otp}</div>
+                        </div>
+                        <h4 style="color:white;">Driver: ${data.driverName}</h4>
+                        <p style="color:var(--text-muted); font-size:0.85rem; margin-top:5px;">Driver is on the way!</p>
+                        <button class="btn btn-secondary" onclick="location.reload()" style="width:100%; margin-top:20px; background:#222; border:1px solid #444;">Cancel</button>
+                    `;
+                }
+                if(data.status === 'started') {
+                    notify.innerHTML = `
+                        <div style="text-align:center; padding:10px;">
+                            <i class="fas fa-circle-notch fa-spin fa-2x" style="color:var(--primary-color); margin-bottom:15px;"></i>
+                            <h3 style="color:white;">Trip in Progress...</h3>
+                            <h2 style="color:var(--primary-color);">₹ ${data.fare}</h2>
+                        </div>
+                    `;
+                }
+                if(data.status === 'completed') { alert('Arrived! Thank you.'); location.reload(); }
+            });
+        };
+
+        document.getElementById('logoutBtn').onclick = () => auth.signOut();
+    </script>
+</body>
+</html>
